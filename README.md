@@ -39,12 +39,14 @@ This repository has been used for the understanding of Mathematics for Machine L
 - Deconstruct the `PerspectiveCamera` projection matrix
 - **Build:** A scene that reveals each stage of **Model → View → Projection**
 
-### Weeks 7–9 — Analytic Geometry *(MML Chapter 3)*
+### Weeks 7–9 — ☑️ Analytic Geometry *(MML Chapter 3 — theory ✅, Three.js practice pending)*
 
-- Inner products, norms, distances, angles, orthogonality, and projections
-- Use `Raycaster` for object selection and calculate surface normals and angles
+- **MML theory completed (2026-12-01):** §§3.1–3.9 — norms, inner products, lengths and distances, angles and orthogonality, orthonormal bases, orthogonal complements, inner products of functions, orthogonal projections, and rotations
+- **Mathematical connections:** Gram–Schmidt orthonormalization, normal equations for orthogonal projection, and rotation matrices
+- **Three.js practice — next:** Use `Raycaster` for object selection, then visualize surface normals and calculate angles between vectors
 - **XR connection:** The mathematical core of spatial queries, pointing, collision reasoning, lighting, and interaction
-- **Build:** A raycasting-based spatial interaction scene
+- **Build (pending):** A raycasting-based spatial interaction scene
+- **Checkpoint:** Chapter 3 theory is finished; do not mark the spatial interaction scene complete until runtime observation and mathematical verification
 
 ### Weeks 10–11 — From Euler Angles to Quaternions
 
