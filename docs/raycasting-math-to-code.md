@@ -9,7 +9,7 @@
 **구현 목표:** Canvas 마우스 클릭에서 3D Ray를 구성하고, Ray가 만나는 가장 가까운 Mesh를 선택하며, Ray와 교점을 화면/Console에 표시한다.
 
 **수학적 목표**
-- 이전 MVP의 Screen → NDC 변환을 역으로 활용한다.
+- 이전 MVP의 **NDC → Screen Coordinates** 변환을 역으로 활용하여, 클릭 위치의 **Screen → NDC** 좌표를 계산한다.
 - MML §2.8의 Affine Line을 한 방향으로 제한해 Ray를 이해한다.
 - §3.3의 거리 개념으로 `p_hit = o + t_hit d`가 성립하는지 수치로 검증한다.
 - World Space, Camera/View Space, NDC의 역할을 구분한다.
