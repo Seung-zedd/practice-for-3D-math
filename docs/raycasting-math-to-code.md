@@ -60,30 +60,35 @@ $$
 - `d` = World-space 단위 방향벡터, `||d|| = 1`
 - `t` = `d`가 단위벡터일 때 Origin부터 이동한 실제 거리
 
-#### Q&A — Three.js에서는 왜 단위 방향벡터를 사용할까?
+#### ❓ Q&A — Affine Line의 방향벡터 \(\mathbf d\)는 반드시 단위벡터인가?
 
-**Q. MML의 `o + t d`에서 `d`는 원래 단위벡터였나?**
+아니다. MML §2.8의 Affine Line에서 방향벡터는 **0이 아니기만 하면 된다**. 즉, \(\mathbf d\ne\mathbf0\)이면 충분하다. Three.js의 `Raycaster.setFromCamera(pointer, camera)`는 PerspectiveCamera에 대해 **정규화된 방향벡터**를 사용한다.
 
-A. **아니다.** Affine Line의 방향벡터는 `d ≠ 0`이면 충분하다. Three.js의 `Raycaster.setFromCamera(pointer, camera)`가 구성하는 Ray에서는 방향벡터를 **정규화(normalization)**하여 사용한다.
-
-여기서 **노름(norm)**은 벡터의 크기 `||d||`이고, **단위벡터(unit vector)**는 0이 아닌 벡터를 그 노름으로 나눈 결과다.
+**노름(Norm)**은 벡터의 크기 \(\|\mathbf d\|\)이고, **정규화(Normalization)**는 0이 아닌 벡터를 자기 노름으로 나누어 단위벡터를 만드는 연산이다.
 
 $$
 \hat{\mathbf d}=\frac{\mathbf d}{\|\mathbf d\|},
 \qquad \|\hat{\mathbf d}\|=1
 $$
 
-**Q. 왜 정규화하나? `distance` 때문인가?**
+#### ❓ Q&A — Three.js에서는 왜 단위 방향벡터를 사용할까?
 
-A. **맞다.** Ray 위의 점을 `r(t)=o+t d`로 표현할 때 `t ≥ 0`에서 실제 이동 거리는 일반적으로 `t ||d||`이다. `||d|| = 1`이라면 이동 거리가 곧 `t`가 되므로, Three.js의 `hit.distance`를 그대로 `t_hit`로 사용해 교점을 재구성할 수 있다.
+**Ray의 매개변수 \(t\)를 실제 거리(Distance)로 해석할 수 있기 때문이다.**
+
+일반적인 Ray \(\mathbf r(t)=\mathbf o+t\mathbf d\)에서 \(t\ge0\)이면 실제 이동 거리는 \(t\|\mathbf d\|\)이다.
 
 $$
 \|\mathbf r(t)-\mathbf o\|=t\|\mathbf d\|
 \quad\Longrightarrow\quad
-\|\mathbf r(t)-\mathbf o\|=t\ \text{ if }\ \|\mathbf d\|=1
+\|\mathbf r(t)-\mathbf o\|=t
+\quad\text{if}\quad\|\mathbf d\|=1
 $$
 
-예를 들어 `d = (3, 4, 0)`의 노름은 5이므로 `t = 2`이면 이동 거리는 10이다. 반면 정규화한 `d̂ = (3/5, 4/5, 0)`를 쓰면 **같은 점까지** `t = 10`만큼 진행하며 실제 거리도 10이다. 즉, 정규화는 **Ray의 기하학적 방향을 바꾸는 것이 아니라 `t`의 거리 해석을 단순하게 만드는 것**이다.
+따라서 현재 실습에서는 Three.js가 반환하는 `hit.distance`를 \(t_{\mathrm{hit}}\)로 사용하고, `ray.at(hit.distance, new THREE.Vector3())`로 교점을 재구성할 수 있다.
+
+예를 들어 \(\mathbf d=(3,4,0)\)이면 \(\|\mathbf d\|=5\)이므로 \(t=2\)에서 이동 거리는 10이다. 이를 정규화해 \(\hat{\mathbf d}=(3/5,4/5,0)\)로 바꾸면 **같은 점까지** \(t=10\)만큼 이동하고 실제 거리도 10이다.
+
+**Engineering Insight:** 정규화는 Ray의 진행 방향을 바꾸지 않고 **\(t\)의 거리 해석만 단순하게 만든다.** 이것은 Affine Line 자체의 필수 조건이 아니라, Raycaster에서 사용하는 표현 방식이다.
 
 **좌표계 전제:** View Space에서 카메라의 위치는 원점 `(0,0,0)`이다. 이 실습의 `raycaster.ray.origin`은 World Space로 표현된다.
 
