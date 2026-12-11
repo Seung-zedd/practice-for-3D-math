@@ -43,10 +43,12 @@ This repository has been used for the understanding of Mathematics for Machine L
 
 - **MML theory completed (2026-12-01):** §§3.1–3.9 — norms, inner products, lengths and distances, angles and orthogonality, orthonormal bases, orthogonal complements, inner products of functions, orthogonal projections, and rotations
 - **Mathematical connections:** Gram–Schmidt orthonormalization, normal equations for orthogonal projection, and rotation matrices
-- **Three.js practice — next:** Use `Raycaster` for object selection, then visualize surface normals and calculate angles between vectors
+- **Three.js practice — phase 1:** Mouse picking and intersection logging observed; a visible ray, hit marker, and numerical `origin + t * direction` verification were added. **Local runtime verification of these additions remains pending.**
+- **Mathematics × code:** [Raycasting: Affine Line → Screen/NDC → Ray → Intersection](docs/raycasting-math-to-code.md)
+- **Three.js practice — next:** Visualize surface normals and calculate angles between vectors
 - **XR connection:** The mathematical core of spatial queries, pointing, collision reasoning, lighting, and interaction
-- **Build (pending):** A raycasting-based spatial interaction scene
-- **Checkpoint:** Chapter 3 theory is finished; do not mark the spatial interaction scene complete until runtime observation and mathematical verification
+- **Build (in progress):** A raycasting-based spatial interaction scene
+- **Checkpoint:** Chapter 3 theory is finished; phase 1 is partially observed, and the complete spatial interaction scene is not yet mathematically verified
 
 ### Weeks 10–11 — From Euler Angles to Quaternions
 
