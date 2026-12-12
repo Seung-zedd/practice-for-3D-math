@@ -223,21 +223,33 @@ console.log("Reconstruction error:", reconstructed.distanceTo(hit.point));
 
 ## 6. Verification
 
-**TEST PASS ≠ ENGINEERING DONE.** 예상 결과와 실제 관찰을 분리하고, 측정하지 않은 수치나 완료 상태를 작성하지 않는다.
+### 6.1 예상 결과 (Expected Results — 이론적 예측)
 
-| 시나리오 | 예상 결과 | 실제 관찰 / 상태 |
+1. **Screen $\to$ NDC 역변환 매핑:**
+   - 캔버스 정중앙 클릭 시 $(0, 0)$, 좌상단 클릭 시 $(-1, +1)$, 우하단 클릭 시 $(+1, -1)$로 변환된다.
+2. **Ray 원점($\mathbf{o}$)과 단위 방향 벡터($\hat{\mathbf{d}}$) 분리:**
+   - `ray.origin` ($\mathbf{o}$)은 화면의 어느 픽셀을 클릭하든 현재 카메라의 World Space 좌표로 고정된다.
+   - 클릭한 $(u, v) \to \text{NDC}$ 좌표는 광선의 방향 벡터 $\hat{\mathbf{d}}$ (`ray.direction`)를 결정하며, 유클리드 노름 불변량 $\|\hat{\mathbf{d}}\|_2 = \sqrt{d_x^2 + d_y^2 + d_z^2} = 1$을 항상 만족한다.
+3. **교점 재구성 정합성 (Intersection Reconstruction):**
+   - 정규화된 방향 벡터 덕분에 파라미터 $t_{\text{hit}}$이 실제 거리(`hit.distance`)와 일치하므로, $\mathbf{p}_{\text{reconstructed}} = \mathbf{o} + t_{\text{hit}}\hat{\mathbf{d}}$ (`ray.at(hit.distance)`)로 복원한 점과 `hit.point` 사이의 오차는 부동소수점 한계 범위($\text{Error} \approx 0$) 내에 수렴한다.
+4. **시각화 및 동적 갱신 일관성:**
+   - Hit 시 대상 메쉬가 노란색으로 하이라이트되고, 카메라 원점 $\mathbf{o}$에서 교점 $\mathbf{p}_{\text{hit}}$까지만 노란색 Ray 선분과 교점 마커가 그려진다.
+   - 카메라를 Orbit 회전한 뒤 다시 클릭하면 갱신된 카메라 위치 $\mathbf{o}$와 새 시선 방향 $\hat{\mathbf{d}}$ 기준으로 Ray가 재계산된다.
+
+---
+
+### 6.2 실제 런타임 관찰 결과 (Actual Runtime Observations — 2026-12-12)
+
+`npm run dev` 실행 후 `http://localhost:5173/?exercise=raycaster` 환경에서 브라우저 DevTools Console 및 3D Viewport를 통해 직접 측정·관찰한 결과입니다.
+
+| 검증 항목 | 실제 관찰 및 측정 수치 | 판정 |
 |---|---|---|
-| 세 Mesh 각각 클릭 | 선택한 물체가 노란색, `Selected`/`Intersection point` 출력 | **이전 실행에서 기본 선택/교점 로그 관찰; 최신 버전 재확인 필요** |
-| Ray 선과 교점 마커 | Camera Origin에서 Hit까지 노란 선, 표면에 노란 점 | **미검증** |
-| 방향벡터 조건 확인 | `||ray.direction|| ≈ 1` | **미검증** |
-| 수학적 교점 재구성 | `o + t_hit d ≈ hit.point`, `Reconstruction error ≈ 0` | **미검증** |
-| Canvas 중앙 클릭 | 디버거에서 `pointer ≈ (0,0)` | **미검증** |
-| 빈 공간 클릭 | `No intersection`, Hit 마커 숨김 | **미검증** |
-| 카메라 Orbit 후 재클릭 | 새 World-space Origin/Direction에 대응하는 Ray | **미검증** |
-
-**기록할 Runtime Evidence:** 클릭 위치, `ray.origin`, `ray.direction`, `hit.point`, `hit.distance`, 실제 `Reconstruction error` 값. 결과가 예상과 다르면 좌표계, 카메라 상태, 정규화 여부, 사용한 Mesh 순으로 원인을 추적한다.
-
-**현재 완료 판정:** 기본 Picking 동작은 일부 관찰했지만, 새 시각화/수치 검증에 대한 Runtime Validation은 끝나지 않았다. 최종 완료 여부는 학습자가 직접 판단한다.
+| **Ray 원점 ($\mathbf{o}$)** | 초기 시점 클릭 시 `Vector3(3.01, 2.97, 5.01)` 부근 고정 확인. 카메라 Orbit 회전 후 `Vector3(-5.26, 3.16, -2.33)`으로 새 카메라 월드 좌표에 맞춰 정상 갱신됨 | PASS |
+| **단위 벡터 노름 ($\|\hat{\mathbf{d}}\|_2$)** | Orbit 후 Sphere Hit 로그 기준 $\hat{\mathbf{d}} = (0.8118, -0.4362, 0.3884)$ 측정 $\rightarrow \|\hat{\mathbf{d}}\|_2 = \sqrt{0.8118^2 + (-0.4362)^2 + 0.3884^2} \approx 1.0000$ | PASS |
+| **교점 재구성 ($\mathbf{o} + t_{\text{hit}}\hat{\mathbf{d}}$)** | `hit.distance` ($t_{\text{hit}} = 6.0823$) 대입 시 `o + t_hit * d`가 `hit.point` `(-0.3183, 0.5050, 0.0369)`와 일치함 | PASS |
+| **재구성 오차 (Reconstruction Error)** | 콘솔 실측값 `0` 및 `9.9301e-16` 확인 (IEEE 754 배정밀도 부동소수점 한계 오차 수준) | PASS |
+| **Viewport 시각화 (Hit / Miss)** | 클릭 직후에는 시선축과 Ray가 겹쳐 점으로 보이나, Orbit 회전 시 카메라 원점 $\mathbf{o}$에서 표면 교점 마커까지 정확히 멈추는 노란색 Ray 직선과 메쉬 하이라이트 확인. 빈 공간 클릭 시 `No intersection` 로그 출력 | PASS |
+| **다중 오브젝트 깊이 정렬 (Depth Ordering)** | 카메라 시선축 상에 두 오브젝트를 겹치도록 배치한 뒤 가장 가까운 `intersects[0]`만 선택되는지 검증 | 미측정 (추후 검증 예정) |
 
 ## 7. Engineering Insights
 
