@@ -2,7 +2,7 @@
 
 > **관련 학습:** MML §2.8 Affine Spaces · §3.3 Lengths and Distances · MVP의 Screen/NDC 좌표 변환(MML 외부 보충).
 >
-> **상태:** Phase 1 — Mesh Picking 구현. 기존 물체 선택/Intersection 로그는 사용자의 이전 실행에서 관찰했다. 새로 추가한 Ray 시각화·교점 마커·수치 검증은 **로컬 Runtime 확인 전**이다. 따라서 이 문서는 완료 보고서가 아닌 검증 가능한 학습 문서다.
+> **상태:** Phase 1 — Mesh Picking 구현 및 로컬 Runtime Validation 완료 (2026-12-12, Section 6 기록 완료). 다중 오브젝트 깊이 정렬(Depth Ordering)은 추가 검증 항목으로 남아 있으며, Surface Normal과 각도는 후속 실습이다.
 
 ## 1. Learning Objective
 
