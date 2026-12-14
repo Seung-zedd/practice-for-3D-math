@@ -1,20 +1,22 @@
 # Raycasting — Mathematical Foundations
 
-> **관련 학습:** MML §2.8 Affine Spaces · §3.3 Lengths and Distances · MVP의 Screen/NDC 좌표 변환(MML 외부 보충).
+> **관련 학습:** MML §2.8 Affine Spaces · §3.2 Inner Products · §3.3 Lengths and Distances · §3.4 Angles and Orthogonality · MVP의 Screen/NDC 좌표 변환(MML 외부 보충).
 >
-> **상태:** Phase 1 — Mesh Picking 구현 및 로컬 Runtime Validation 완료 (2026-12-12, Section 6 기록 완료). 다중 오브젝트 깊이 정렬(Depth Ordering)은 추가 검증 항목으로 남아 있으며, Surface Normal과 각도는 후속 실습이다.
+> **상태:** Phase 1 — Mesh Picking 구현 및 로컬 Runtime Validation 완료 (2026-12-12, Section 6 기록 완료). **Phase 2 — Surface Normal, 입사각(§3.4), Ray–Plane Intersection 이론 정립 및 Slice 1(Surface Normal 시각화·입사각 측정) 코드 반영 완료 (2026-12-14, 로컬 Runtime Validation 대기 중).**
 
 ## 1. Learning Objective
 
-**구현 목표:** Canvas 마우스 클릭에서 3D Ray를 구성하고, Ray가 만나는 가장 가까운 Mesh를 선택하며, Ray와 교점을 화면/Console에 표시한다.
+**구현 목표:** Canvas 마우스 클릭에서 3D Ray를 구성하고, Ray가 만나는 가장 가까운 Mesh를 선택하며, Ray·교점·Surface Normal 벡터와 입사각을 화면/Console에 표시한다.
 
 **수학적 목표**
 - 이전 MVP의 **NDC → Screen Coordinates** 변환을 역으로 활용하여, 클릭 위치의 **Screen → NDC** 좌표를 계산한다.
 - MML §2.8의 Affine Line을 한 방향으로 제한해 Ray를 이해한다.
 - §3.3의 거리 개념으로 `p_hit = o + t_hit d`가 성립하는지 수치로 검증한다.
-- World Space, Camera/View Space, NDC의 역할을 구분한다.
+- World Space, Camera/View Space, Local Space(Object Space), NDC의 역할을 구분한다.
+- §3.4의 직교성과 내적을 이용해 Local Surface Normal을 Normal Matrix로 World Space에 정렬하고 입사각을 계산한다.
+- §2.8 Hyperplane과 §3.2 내적으로 Ray–Plane Intersection 파라미터 `t_hit`을 닫힌 형태로 유도한다.
 
-**현재 범위:** Mouse Picking. Surface Normal과 입사각(§3.4), Ray–Plane Intersection의 독립 유도는 후속 실습이다.
+**현재 범위:** Phase 1 완료 + Phase 2 Slice 1(Surface Normal 시각화 및 입사각 검증). Ray–Plane Intersection 독립 코드 비교는 후속 슬라이스다.
 
 ## 2. Mathematical Definition
 
@@ -133,21 +135,25 @@ Mouse Click (u,v)
                             │     └── Origin + scalar × Direction
                             │
                             ├── Affine Geometry (MML §2.8)
-                            │     └── Affine Line → Ray (t ≥ 0)
+                            │     ├── Affine Line → Ray (t ≥ 0)
+                            │     └── Hyperplane ⟨x - p_0, n̂⟩ = 0 → Ray–Plane Intersection
                             │
-                            └── Lengths and Distances (MML §3.3)
-                                  └── ||direction|| = 1
-                                        └── Ray–Mesh Intersection
-                                              └── p_hit = o + t_hit d
+                            ├── Lengths and Distances (MML §3.3)
+                            │     └── ||direction|| = 1 → p_hit = o + t_hit d
+                            │
+                            └── Inner Product & Orthogonality (MML §3.2, §3.4)
+                                  ├── Surface Normal: n = e_1 × e_2, Normal Matrix (M^{-1})^T
+                                  └── Incident Angle: θ = arccos(-⟨d̂, n̂_world⟩)
 ~~~
 
 **호출한 Mathematical Dependencies**
 
 1. **MVP:** 클릭 위치를 NDC로 바꿀 때 기존 Screen Mapping을 역으로 사용한다.
-2. **Vector Operations + §2.8:** 시작점과 방향벡터로 Ray를 기술한다.
+2. **Vector Operations + §2.8:** 시작점과 방향벡터로 Ray를 기술하고, 평면의 방정식과 연립해 `t_hit`을 유도한다.
 3. **§3.3:** 방향벡터가 정규화되어 있으므로 `t_hit`를 거리로 해석하고 오차를 측정한다.
+4. **§3.2 + §3.4:** 표면 접선 벡터와 직교하는 Surface Normal을 외적과 Normal Matrix로 구하고, 내적의 `[0, π]` 각도 유일성을 활용해 입사각을 계산한다.
 
-**호출하지 않은 것:** §3.4의 내적/각도는 차후 Surface Normal 실습에서 사용한다. §3.8 정사영 공식은 이번 Ray 생성이나 교점 판정의 수학적 전제가 아니다.
+**호출하지 않은 것:** §3.8 정사영 공식은 이번 Ray 생성이나 교점 판정의 수학적 전제가 아니다.
 
 ## 4. Mathematics → Three.js Mapping
 
@@ -161,7 +167,10 @@ Mouse Click (u,v)
 | Closest Hit `p_hit` | `intersects[0]`, `hit.point` | 표면 교점 |
 | Distance `t_hit` | `hit.distance` | Ray Origin부터의 거리 |
 | Reconstruct `o + t_hit d` | `ray.at(hit.distance,new THREE.Vector3())` | `Reconstruction error` |
-| Visual Observation | `THREE.Line`, `hitMarker`, Mesh 색상 변경 | Ray·교점·선택 강조 |
+| Local Surface Normal | `hit.face.normal` | 메쉬 로컬 좌표계 법선 |
+| Normal Matrix `(M^{-1})^T` | `new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld)` | 월드 좌표계 법선 변환 |
+| Incident Angle `θ` | `Math.acos(clamp(-ray.direction.dot(worldNormal), -1, 1))` | 입사각(예각) 및 보각 관계 |
+| Visual Observation | `THREE.Line`, `hitMarker`, `THREE.ArrowHelper`, Mesh 색상 변경 | Ray·교점·법선·선택 강조 |
 
 **알고리즘 주의:** Ray–Mesh 교차 판정은 Three.js가 Geometry 종류에 맞는 내부 알고리즘으로 처리한다. 모든 Intersection이 내적 하나로 계산된다고 가정하지 않는다.
 
@@ -198,30 +207,30 @@ const hit = intersects[0] ?? null;
 
 ### 5.3 Geometry Visualization
 
-현재 코드는 클릭한 Ray를 노란 `THREE.Line`으로 시각화하고 Hit에 노란 마커를 배치한다. 선택한 Mesh는 노란색으로 강조된다.
+현재 코드는 클릭한 Ray를 노란 `THREE.Line`으로 시각화하고 Hit에 노란 마커, 표면 법선 방향으로 청록색(Cyan) `THREE.ArrowHelper`를 배치한다. 선택한 Mesh는 노란색으로 강조된다.
 
 - Hit가 없으면 선을 12 World Units까지만 **그리지만**, 이는 실제 Raycast의 탐색 거리를 제한하지 않는다.
-- `depthTest: false` 설정은 선과 마커를 눈에 잘 보이도록 하는 시각화 옵션이다.
-- Ray 선은 **마지막 클릭 당시 World-space 상태의 스냅샷**이므로, Orbit 후 자동으로 이동하지 않으며 재클릭해야 바뀐다.
+- `depthTest: false` 설정은 선·마커·법선 화살표를 눈에 잘 보이도록 하는 시각화 옵션이다.
+- Ray 선과 법선 화살표는 **마지막 클릭 당시 World-space 상태의 스냅샷**이므로, Orbit 후 자동으로 이동하지 않으며 재클릭해야 바뀐다.
 - 빨강/초록/파랑 `AxesHelper`는 X/Y/Z축이며, 특히 파란 Z축과 Ray는 서로 다르다.
 
-### 5.4 Mathematical Reconstruction
+### 5.4 Mathematical Reconstruction & Surface Normal
 
 실제 소스에서 Hit가 존재할 때 수행하는 검증:
 
 ~~~js
 const reconstructed = ray.at(hit.distance, new THREE.Vector3());
-console.log("Ray origin (world):", ray.origin.clone());
-console.log("Ray direction (unit):", ray.direction.clone());
-console.log("Intersection point:", hit.point.clone());
-console.log("Distance (t_hit):", hit.distance);
-console.log("o + t_hit * d:", reconstructed);
-console.log("Reconstruction error:", reconstructed.distanceTo(hit.point));
+const localNormal = hit.face.normal.clone();
+const normalMatrix = new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld);
+const worldNormal = localNormal.clone().applyMatrix3(normalMatrix).normalize();
+
+const rawDot = THREE.MathUtils.clamp(ray.direction.dot(worldNormal), -1, 1);
+const rawAngleDeg = THREE.MathUtils.radToDeg(Math.acos(rawDot));
+const cosTheta = THREE.MathUtils.clamp(-ray.direction.dot(worldNormal), -1, 1);
+const incidentAngleDeg = THREE.MathUtils.radToDeg(Math.acos(cosTheta));
 ~~~
 
-위는 관계를 보여주기 위해 로그를 모은 발췌다. 실제 코드에서는 `ray`를 `raycaster.ray`에서 가져오며 Hit가 없을 때 `hit.distance`를 참조하지 않는다.
-
-## 6. Verification
+## 6. Verification (Phase 1 — Mouse Picking & Ray Reconstruction)
 
 ### 6.1 예상 결과 (Expected Results — 이론적 예측)
 
@@ -272,6 +281,64 @@ console.log("Reconstruction error:", reconstructed.distanceTo(hit.point));
 
 **Game / XR 활용:** 마우스 Picking은 게임의 명중 판정, XR 시선 및 컨트롤러 포인터 선택과 연결된다. 다만 **Hitbox는 충돌 영역**, **Intersection은 교차 결과**로 다른 개념이며, Mesh Picking이 모든 게임 충돌 시스템을 대체하지는 않는다.
 
-**Limitations / Next Slice:** Ray는 마지막 클릭 당시의 스냅샷이다. Perspective Projection은 §3.8의 Orthogonal Projection과 동일하지 않다. 다음 실습에서는 아직 구현하지 않은 **Surface Normal 시각화 → §3.4의 각도 계산 → Ray–Plane Intersection 독립 검증**을 다룬다.
+**Limitations / Next Slice:** Ray는 마지막 클릭 당시의 스냅샷이다. Perspective Projection은 §3.8의 Orthogonal Projection과 동일하지 않다. Phase 2에서는 **Surface Normal 시각화 → §3.4의 입사각 계산 → Ray–Plane Intersection 독립 검증**을 순서대로 진행한다.
 
 **학습 완료 기준:** Definition → Dependency → Implementation → Observation → Validation → Explain. 최종 판정은 학습자에게 있다.
+
+---
+
+## 8. Phase 2 — Surface Normal, Incident Angle & Ray–Plane Intersection
+
+### 8.1 Surface Normal과 좌표계 변환 (Normal Matrix)
+
+삼각형 면을 이루는 두 변 벡터 $\mathbf{e}_1 = \mathbf{v}_1 - \mathbf{v}_0$, $\mathbf{e}_2 = \mathbf{v}_2 - \mathbf{v}_0$에 대해, 표면 법선 벡터(Surface Normal)는 두 접선 벡터와 모두 직교($\langle \mathbf{n}, \mathbf{e}_1 \rangle = 0, \langle \mathbf{n}, \mathbf{e}_2 \rangle = 0$)해야 하므로 외적(Cross Product)으로 형성된다.
+
+```math
+\mathbf{n} = \mathbf{e}_1 \times \mathbf{e}_2, \qquad
+\hat{\mathbf{n}} = \frac{\mathbf{n}}{\|\mathbf{n}\|_2}
+```
+
+Three.js의 `hit.face.normal`은 **메쉬의 Local Space(Object Space)** 기준이므로, World Space 벡터인 `ray.direction`($\hat{\mathbf{d}}$)과 연산하려면 Model 단계(Local → World) 변환을 거쳐야 한다. 이때 메쉬에 비균등 스케일(Non-uniform Scale)이 적용되면 일반 Model 행렬 $M$은 표면과의 수직성을 깨뜨리므로, 직교성($\mathbf{n}^\top \mathbf{e} = 0$)을 보존하는 **Normal Matrix** $(M_{3\times 3}^{-1})^\top$를 적용한다.
+
+```math
+\mathbf{n}_{\mathrm{world}} = \left(M_{3\times 3}^{-1}\right)^\top \mathbf{n}_{\mathrm{local}}, \qquad
+\hat{\mathbf{n}}_{\mathrm{world}} = \frac{\mathbf{n}_{\mathrm{world}}}{\|\mathbf{n}_{\mathrm{world}}\|_2}
+```
+
+### 8.2 입사각 계산과 $[0, \pi]$ 유일성 (MML §3.4)
+
+MML §3.4에서 두 단위 벡터 사이의 각도 $\omega$는 $\arccos$의 일대일 대응(단사성)을 통한 **유일성(Uniqueness)**을 보장하기 위해 $[0, \pi]$ 범위로 제한된다.
+
+```math
+\cos\omega = \langle \hat{\mathbf{d}}, \hat{\mathbf{n}}_{\mathrm{world}} \rangle, \qquad \omega \in [0, \pi]
+```
+
+기하학적으로 $\hat{\mathbf{d}}$는 표면 내부로 진입하고 $\hat{\mathbf{n}}_{\mathrm{world}}$는 표면 외부로 솟아오르므로, 두 벡터의 꼬리를 교점 $\mathbf{p}_{\mathrm{hit}}$에 맞추면 사잇각 $\omega$는 항상 둔각($[\frac{\pi}{2}, \pi]$)이 된다. 우리가 원하는 예각인 **입사각 $\theta \in [0, \frac{\pi}{2}]$**는 광선 방향을 반전시킨 $-\hat{\mathbf{d}}$(교점에서 카메라를 향하는 방향)와 법선 사이의 각도이므로 보각 관계 $\theta = \pi - \omega$ ($180^\circ - \omega$)가 성립한다.
+
+```math
+\cos\theta = \langle -\hat{\mathbf{d}}, \hat{\mathbf{n}}_{\mathrm{world}} \rangle = -\langle \hat{\mathbf{d}}, \hat{\mathbf{n}}_{\mathrm{world}} \rangle, \qquad
+\theta = \arccos\left(\mathrm{clamp}\left(-\langle \hat{\mathbf{d}}, \hat{\mathbf{n}}_{\mathrm{world}} \rangle, -1, 1\right)\right)
+```
+
+### 8.3 Ray–Plane Intersection 닫힌 형태 유도 (MML §2.8 & §3.2)
+
+기준점 $\mathbf{p}_0$와 단위 법선 $\hat{\mathbf{n}}$으로 정의된 평면 $\langle \mathbf{x} - \mathbf{p}_0, \hat{\mathbf{n}} \rangle = 0$에 광선 방정식 $\mathbf{r}(t) = \mathbf{o} + t\hat{\mathbf{d}}$ ($t \ge 0$)를 대입하면 교차 파라미터 $t_{\mathrm{hit}}$이 닫힌 형태로 풀린다.
+
+```math
+\langle (\mathbf{o} + t\hat{\mathbf{d}}) - \mathbf{p}_0, \hat{\mathbf{n}} \rangle = 0
+\quad\Longrightarrow\quad
+t_{\mathrm{hit}} = \frac{\langle \mathbf{p}_0 - \mathbf{o}, \hat{\mathbf{n}} \rangle}{\langle \hat{\mathbf{d}}, \hat{\mathbf{n}} \rangle}
+```
+
+- **분모 $\langle \hat{\mathbf{d}}, \hat{\mathbf{n}} \rangle = 0$:** 광선이 평면과 평행하여 교점이 존재하지 않음 (`Miss`).
+- **$t_{\mathrm{hit}} < 0$:** 교점이 광선 원점의 뒤쪽에 위치하여 전방 조건($t \ge 0$) 위배 (`Miss`).
+- **$\langle \hat{\mathbf{d}}, \hat{\mathbf{n}} \rangle > 0$:** 광선이 평면의 뒷면(Back-face)에서 앞면으로 진입하는 교차.
+
+### 8.4 Phase 2 Slice 1 검증 계획 (Surface Normal & 입사각 — 미검증)
+
+| 검증 항목 | 예상 결과 (Expected) | 실제 관찰 / 상태 |
+|---|---|---|
+| **Surface Normal 시각화** | Box의 6면(±X, ±Y, ±Z) 클릭 시 각 면에 정확히 수직인 청록색 화살표가 `hit.point`에서 바깥쪽으로 뻗어 나옴 | **미검증 (로컬 실행 확인 필요)** |
+| **Sphere / Cone 법선 방향** | Sphere 클릭 시 구 중심에서 교점을 통과하는 방사형 외향 벡터, Cone 측면 클릭 시 경사면에 수직인 법선 표시 | **미검증 (로컬 실행 확인 필요)** |
+| **월드 법선 노름 (`\|\|n̂_world\|\|_2`)** | 콘솔 출력 `||worldNormal|| ≈ 1.0000` 유지 | **미검증 (로컬 실행 확인 필요)** |
+| **입사각 및 보각 관계** | 앞면 클릭 시 `incidentAngleDeg` $\theta \in [0^\circ, 90^\circ]$, `rawAngleDeg` $\omega \in [90^\circ, 180^\circ]$이며 $\theta + \omega = 180^\circ$ 성립 | **미검증 (로컬 실행 확인 필요)** |

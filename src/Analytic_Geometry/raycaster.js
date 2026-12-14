@@ -43,6 +43,21 @@ export function createRaycasterPractice(scene, camera, renderer) {
   hitMarker.renderOrder = 11;
   scene.add(hitMarker);
 
+  // Phase 2 Slice 1: World-space outward surface normal visualization at hit.point
+  const normalArrow = new THREE.ArrowHelper(
+    new THREE.Vector3(0, 1, 0),
+    new THREE.Vector3(),
+    0.9,
+    0x00ffff,
+    0.2,
+    0.12,
+  );
+  normalArrow.visible = false;
+  normalArrow.line.material.depthTest = false;
+  normalArrow.cone.material.depthTest = false;
+  normalArrow.renderOrder = 12;
+  scene.add(normalArrow);
+
   renderer.domElement.addEventListener("click", (event) => {
     const rect = renderer.domElement.getBoundingClientRect();
 
@@ -77,6 +92,7 @@ export function createRaycasterPractice(scene, camera, renderer) {
     console.log("Ray direction (unit):", ray.direction.clone());
 
     if (!hit) {
+      normalArrow.visible = false;
       console.log("No intersection");
       return;
     }
@@ -91,5 +107,41 @@ export function createRaycasterPractice(scene, camera, renderer) {
     console.log("Distance (t_hit):", hit.distance);
     console.log("o + t_hit * d:", reconstructed);
     console.log("Reconstruction error:", reconstructed.distanceTo(hit.point));
+
+    // Phase 2 Slice 1: Local Surface Normal → World Space via Normal Matrix (M^{-1})^T
+    if (hit.face) {
+      const localNormal = hit.face.normal.clone();
+      const normalMatrix = new THREE.Matrix3().getNormalMatrix(
+        hit.object.matrixWorld,
+      );
+      const worldNormal = localNormal
+        .clone()
+        .applyMatrix3(normalMatrix)
+        .normalize();
+
+      normalArrow.position.copy(hit.point);
+      normalArrow.setDirection(worldNormal);
+      normalArrow.visible = true;
+
+      // MML §3.4: raw angle ω ∈ [0, π] vs acute incident angle θ = π - ω ∈ [0, π/2]
+      const rawDot = THREE.MathUtils.clamp(
+        ray.direction.dot(worldNormal),
+        -1,
+        1,
+      );
+      const rawAngleDeg = THREE.MathUtils.radToDeg(Math.acos(rawDot));
+      const cosTheta = THREE.MathUtils.clamp(
+        -ray.direction.dot(worldNormal),
+        -1,
+        1,
+      );
+      const incidentAngleDeg = THREE.MathUtils.radToDeg(Math.acos(cosTheta));
+
+      console.log("Surface normal (local):", localNormal);
+      console.log("Surface normal (world):", worldNormal);
+      console.log("||worldNormal||:", worldNormal.length());
+      console.log("Raw angle ω (deg, d · n):", rawAngleDeg);
+      console.log("Incident angle θ (deg, -d · n):", incidentAngleDeg);
+    }
   });
 }
