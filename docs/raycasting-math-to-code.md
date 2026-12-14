@@ -24,21 +24,21 @@
 
 화면의 좌상단을 원점, 아래쪽을 +Y로 두면 이전 MVP의 식은 다음과 같다.
 
-$$
+```math
 x_{\mathrm{screen}}=\frac W2(x_{\mathrm{NDC}}+1),\qquad
 y_{\mathrm{screen}}=\frac H2(1-y_{\mathrm{NDC}})
-$$
+```
 
-이번에는 클릭 위치 `(u,v)`로부터 NDC를 계산한다.
+이번에는 클릭 위치 `(u, v)`로부터 NDC를 계산한다.
 
-$$
+```math
 \boxed{x_{\mathrm{NDC}}=\frac{2u}{W}-1,\qquad
 y_{\mathrm{NDC}}=1-\frac{2v}{H}}
-$$
+```
 
 - `u = event.clientX - rect.left`, `v = event.clientY - rect.top`: Canvas 기준 CSS 픽셀
 - `W = rect.width`, `H = rect.height`: Canvas의 화면상 크기
-- Canvas 중앙 `(W/2,H/2)` → NDC `(0,0)`
+- Canvas 중앙 `(W/2, H/2)` → NDC `(0, 0)`
 
 이 2D 좌표 변환 자체는 Affine Mapping이다. 그러나 Perspective Ray 생성 전체가 Affine Mapping이라는 뜻은 아니다.
 
@@ -46,15 +46,15 @@ $$
 
 MML §2.8에서 `U = span(d)`를 Direction Space로 하는 Affine Line은
 
-$$
+```math
 L=\{\mathbf o+t\mathbf d\mid t\in\mathbb R\},\qquad\mathbf d\ne\mathbf 0
-$$
+```
 
 이고, Raycasting에서는 전방으로만 진행하므로
 
-$$
+```math
 \boxed{\mathbf r(t)=\mathbf o+t\mathbf d,\quad t\ge0}
-$$
+```
 
 로 제한한다. **Ray는 Affine Line의 일부지만 일반적으로 Affine Subspace는 아니다.**
 
@@ -62,57 +62,57 @@ $$
 - `d` = World-space 단위 방향벡터, `||d|| = 1`
 - `t` = `d`가 단위벡터일 때 Origin부터 이동한 실제 거리
 
-#### ❓ Q&A — Affine Line의 방향벡터 $\mathbf d$는 반드시 단위벡터인가?
+#### ❓ Q&A — Affine Line의 방향벡터 `d`는 반드시 단위벡터인가?
 
-아니다. MML §2.8의 Affine Line에서 방향벡터는 **0이 아니기만 하면 된다**. 즉, $\mathbf d\ne\mathbf0$이면 충분하다. Three.js의 `Raycaster.setFromCamera(pointer, camera)`는 PerspectiveCamera에 대해 **정규화된 방향벡터**를 사용한다.
+아니다. MML §2.8의 Affine Line에서 방향벡터는 **0이 아니기만 하면 된다**. 즉, `d ≠ 0`이면 충분하다. Three.js의 `Raycaster.setFromCamera(pointer, camera)`는 PerspectiveCamera에 대해 **정규화된 방향벡터**를 사용한다.
 
-**노름(Norm)**은 벡터의 크기 $\|\mathbf d\|$이고, **정규화(Normalization)**는 0이 아닌 벡터를 자기 노름으로 나누어 단위벡터를 만드는 연산이다.
+**노름(Norm)**은 벡터의 크기 `||d||`이고, **정규화(Normalization)**는 0이 아닌 벡터를 자기 노름으로 나누어 단위벡터를 만드는 연산이다.
 
-$$
+```math
 \hat{\mathbf d}=\frac{\mathbf d}{\|\mathbf d\|},
 \qquad \|\hat{\mathbf d}\|=1
-$$
+```
 
 #### ❓ Q&A — Three.js에서는 왜 단위 방향벡터를 사용할까?
 
-**Ray의 매개변수 $t$를 실제 거리(Distance)로 해석할 수 있기 때문이다.**
+**Ray의 매개변수 `t`를 실제 거리(Distance)로 해석할 수 있기 때문이다.**
 
-일반적인 Ray $\mathbf r(t)=\mathbf o+t\mathbf d$에서 $t\ge0$이면 실제 이동 거리는 $t\|\mathbf d\|$이다.
+일반적인 Ray `r(t) = o + t d`에서 `t ≥ 0`이면 실제 이동 거리는 `t ||d||`이다.
 
-$$
+```math
 \|\mathbf r(t)-\mathbf o\|=t\|\mathbf d\|
 \quad\Longrightarrow\quad
 \|\mathbf r(t)-\mathbf o\|=t
 \quad\text{if}\quad\|\mathbf d\|=1
-$$
+```
 
-따라서 현재 실습에서는 Three.js가 반환하는 `hit.distance`를 $t_{\mathrm{hit}}$로 사용하고, `ray.at(hit.distance, new THREE.Vector3())`로 교점을 재구성할 수 있다.
+따라서 현재 실습에서는 Three.js가 반환하는 `hit.distance`를 `t_hit`로 사용하고, `ray.at(hit.distance, new THREE.Vector3())`로 교점을 재구성할 수 있다.
 
-예를 들어 $\mathbf d=(3,4,0)$이면 $\|\mathbf d\|=5$이므로 $t=2$에서 이동 거리는 10이다. 이를 정규화해 $\hat{\mathbf d}=(3/5,4/5,0)$로 바꾸면 **같은 점까지** $t=10$만큼 이동하고 실제 거리도 10이다.
+예를 들어 `d = (3, 4, 0)`이면 `||d|| = 5`이므로 `t = 2`에서 이동 거리는 10이다. 이를 정규화해 `d̂ = (3/5, 4/5, 0)`로 바꾸면 **같은 점까지** `t = 10`만큼 이동하고 실제 거리도 10이다.
 
-**Engineering Insight:** 정규화는 Ray의 진행 방향을 바꾸지 않고 **$t$의 거리 해석만 단순하게 만든다.** 이것은 Affine Line 자체의 필수 조건이 아니라, Raycaster에서 사용하는 표현 방식이다.
+**Engineering Insight:** 정규화는 Ray의 진행 방향을 바꾸지 않고 **`t`의 거리 해석만 단순하게 만든다.** 이것은 Affine Line 자체의 필수 조건이 아니라, Raycaster에서 사용하는 표현 방식이다.
 
-**좌표계 전제:** View Space에서 카메라의 위치는 원점 `(0,0,0)`이다. 이 실습의 `raycaster.ray.origin`은 World Space로 표현된다.
+**좌표계 전제:** View Space에서 카메라의 위치는 원점 `(0, 0, 0)`이다. 이 실습의 `raycaster.ray.origin`은 World Space로 표현된다.
 
 ### 2.3 Intersection과 Distance
 
 Mesh 표면과 처음 교차한 점이 `p_hit`라면
 
-$$
+```math
 \boxed{\mathbf p_{\mathrm{hit}}=\mathbf o+t_{\mathrm{hit}}\mathbf d,\qquad t_{\mathrm{hit}}\ge0}
-$$
+```
 
 이고, `||d|| = 1`이라면
 
-$$
+```math
 t_{\mathrm{hit}}=\|\mathbf p_{\mathrm{hit}}-\mathbf o\|
-$$
+```
 
 이다. 따라서 재구성 오차는
 
-$$
+```math
 \boxed{\varepsilon=\|(\mathbf o+t_{\mathrm{hit}}\mathbf d)-\mathbf p_{\mathrm{hit}}\|\approx0}
-$$
+```
 
 으로 계산할 수 있다.
 
@@ -159,14 +159,14 @@ Mouse Click (u,v)
 
 | Mathematical Concept | Three.js Implementation | 관찰 대상 |
 |---|---|---|
-| Canvas-local 클릭점 `(u,v)` | `event.clientX/Y`, `getBoundingClientRect()` | 클릭 위치 |
+| Canvas-local 클릭점 `(u, v)` | `event.clientX/Y`, `getBoundingClientRect()` | 클릭 위치 |
 | Inverse Viewport Mapping | `pointer.x`, `pointer.y` | NDC |
 | Camera Projection / Pose | `THREE.PerspectiveCamera`, `OrbitControls` | Ray 방향과 원점 |
-| Ray `o + td` | `raycaster.setFromCamera(pointer,camera)` | `ray.origin`, `ray.direction` |
-| Ray–Mesh Intersection | `raycaster.intersectObjects(targets,false)` | 거리순 교점 배열 |
+| Ray `o + td` | `raycaster.setFromCamera(pointer, camera)` | `ray.origin`, `ray.direction` |
+| Ray–Mesh Intersection | `raycaster.intersectObjects(targets, false)` | 거리순 교점 배열 |
 | Closest Hit `p_hit` | `intersects[0]`, `hit.point` | 표면 교점 |
 | Distance `t_hit` | `hit.distance` | Ray Origin부터의 거리 |
-| Reconstruct `o + t_hit d` | `ray.at(hit.distance,new THREE.Vector3())` | `Reconstruction error` |
+| Reconstruct `o + t_hit d` | `ray.at(hit.distance, new THREE.Vector3())` | `Reconstruction error` |
 | Local Surface Normal | `hit.face.normal` | 메쉬 로컬 좌표계 법선 |
 | Normal Matrix `(M^{-1})^T` | `new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld)` | 월드 좌표계 법선 변환 |
 | Incident Angle `θ` | `Math.acos(clamp(-ray.direction.dot(worldNormal), -1, 1))` | 입사각(예각) 및 보각 관계 |
@@ -305,7 +305,20 @@ Three.js의 `hit.face.normal`은 **메쉬의 Local Space(Object Space)** 기준�
 \hat{\mathbf{n}}_{\mathrm{world}} = \frac{\mathbf{n}_{\mathrm{world}}}{\|\mathbf{n}_{\mathrm{world}}\|_2}
 ```
 
-> **순수 평행이동(Pure Translation) 불변성:** 메쉬에 회전(`R = I`)이나 스케일(`S = I`) 없이 위치 이동(`mesh.position.set(...)`)만 적용된 경우, 모델 행렬의 `3×3` 선형 변환 부분은 단위행렬 `I_3`이므로 Normal Matrix도 `(I_3^{-1})^T = I_3`가 된다. 방향 벡터(Direction Vector)는 평행이동의 영향을 받지 않으므로 이때 `localNormal`과 `worldNormal`은 수치적으로 완전히 동일하다.
+#### ❓ Q&A — Local Surface Normal을 World Space로 변환하는 과정은 MVP 파이프라인의 Modeling 단계에 해당하는가?
+
+**맞다.** 좌표계 변환의 목적과 파이프라인 위치(`Local Space → World Space`)로 보면 MVP의 **Model 단계**에 해당한다.
+
+다만 같은 Model 단계 안에서도 변환 대상에 따라 곱하는 행렬이 다르다.
+
+- **꼭짓점(`v`) 및 표면 접선 벡터(`e`):** 일반 Model 행렬 `M`을 그대로 곱해 World Space로 보낸다.
+- **표면 법선 벡터(`n`):** 비균등 스케일(Non-uniform Scale, 예: X축으로만 2배 확장)이 포함된 `M`을 그대로 곱하면 표면과 법선 사이의 수직(`90°`) 관계가 깨진다. 따라서 `n^T e = 0` 직교성을 유지하기 위해 `M`의 `3×3` 선형 변환 부분에서 유도된 **Normal Matrix** `(M_{3×3}^{-1})^T`를 사용한다.
+
+#### ❓ Q&A — 왜 현재 실습 콘솔에서는 `Surface normal (local)`과 `Surface normal (world)`의 좌표값이 똑같이 출력되는가?
+
+**세 메쉬(Box, Sphere, Cone)에 회전이나 스케일 없이 순수 평행이동(Pure Translation)만 적용되어 있기 때문이다.**
+
+`raycaster.js`에서 세 메쉬는 `mesh.position.set((index - 1) * 2, 0, 0)`으로 위치만 이동했고 회전(`R = I`)과 스케일(`S = I`)은 기본값이다. Normal Matrix는 모델 행렬의 왼쪽 위 `3×3` 선형 변환 부분만 사용하므로 현재 `M_{3×3} = I_3`이고, 그 전치 역행렬 역시 단위행렬 `I_3`가 된다. 법선은 위치가 아닌 **방향 벡터**이므로 평행이동의 영향을 받지 않아 `localNormal`과 `worldNormal`이 동일하게 출력된다.
 
 ### 8.2 입사각 계산과 `[0, π]` 유일성 (MML §3.4)
 
@@ -321,6 +334,13 @@ MML §3.4에서 두 단위 벡터 사이의 각도 `ω`는 `arccos`의 일대일
 \cos\theta = \langle -\hat{\mathbf{d}}, \hat{\mathbf{n}}_{\mathrm{world}} \rangle = -\langle \hat{\mathbf{d}}, \hat{\mathbf{n}}_{\mathrm{world}} \rangle, \qquad
 \theta = \arccos\left(\mathrm{clamp}\left(-\langle \hat{\mathbf{d}}, \hat{\mathbf{n}}_{\mathrm{world}} \rangle, -1, 1\right)\right)
 ```
+
+#### ❓ Q&A — `cos(ω)`의 각도 범위를 `[0, π]`로 제한하여 유일성(Uniqueness)을 확보할 때, 우리가 구하려는 입사각은 왜 `180° - ω`(둔각의 보각)가 되는가?
+
+**광선 진행 방향 `d̂`는 표면 안쪽으로 파고들고, 법선 `n̂_world`는 표면 바깥쪽으로 솟아오르기 때문이다.**
+
+1. **유일성 확보 (`ω ∈ [0, π]`):** `cos(ω)`는 우함수(`cos(-ω) = cos(ω)`)이므로 범위를 `[0, π]`(`0° ~ 180°`)로 제한해야 `arccos: [-1, 1] → [0, π]`가 일대일 대응이 되어 두 벡터의 사잇각 `ω`가 하나로 유일하게 결정된다.
+2. **꼬리 맞춤과 보각 관계 (`θ = π - ω`):** 교점 `p_hit`에 두 벡터의 시작점(꼬리)을 일치시키면 `d̂`는 표면 아래쪽을, `n̂_world`는 표면 위쪽을 향하므로 사잇각 `ω`는 항상 `[90°, 180°]` 범위의 둔각이 된다. 우리가 원하는 예각 입사각 `θ ∈ [0°, 90°]`는 교점에서 카메라를 향해 되돌아나가는 반전 벡터 `-d̂`와 `n̂_world` 사이의 각도이므로 `θ = 180° - ω`가 성립하며, 삼각함수 항등식 `cos(π - ω) = -cos(ω)`에 의해 부호 반전 내적 `-⟨d̂, n̂_world⟩`와 정확히 일치한다.
 
 ### 8.3 Ray–Plane Intersection 닫힌 형태 유도 (MML §2.8 & §3.2)
 
