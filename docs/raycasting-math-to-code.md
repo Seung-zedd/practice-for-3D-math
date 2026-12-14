@@ -344,17 +344,30 @@ MML §3.4에서 두 단위 벡터 사이의 각도 `ω`는 `arccos`의 일대일
 
 ### 8.3 Ray–Plane Intersection 닫힌 형태 유도 (MML §2.8 & §3.2)
 
-기준점 `p_0`와 단위 법선 `n̂`으로 정의된 평면 `⟨x - p_0, n̂⟩ = 0`에 광선 방정식 `r(t) = o + t d̂` (`t ≥ 0`)를 대입하면 교차 파라미터 `t_hit`이 닫힌 형태로 풀린다.
+기준점 `p_0`와 단위 법선 `n̂`으로 정의된 평면 `⟨x - p_0, n̂⟩ = 0`에 광선 방정식 `r(t) = o + t d̂` (`t ≥ 0`)를 대입하면, MML §3.2 내적의 쌍선형성(Bilinearity: 가법성과 동차성)을 거쳐 교차 파라미터 `t_hit`이 닫힌 형태로 풀린다.
 
 ```math
-\langle (\mathbf{o} + t\hat{\mathbf{d}}) - \mathbf{p}_0, \hat{\mathbf{n}} \rangle = 0
-\quad\Longrightarrow\quad
-t_{\mathrm{hit}} = \frac{\langle \mathbf{p}_0 - \mathbf{o}, \hat{\mathbf{n}} \rangle}{\langle \hat{\mathbf{d}}, \hat{\mathbf{n}} \rangle}
+\begin{aligned}
+\langle (\mathbf{o} + t\hat{\mathbf{d}}) - \mathbf{p}_0, \hat{\mathbf{n}} \rangle &= 0 \\
+\langle (\mathbf{o} - \mathbf{p}_0) + t\hat{\mathbf{d}}, \hat{\mathbf{n}} \rangle &= 0 \\
+\langle \mathbf{o} - \mathbf{p}_0, \hat{\mathbf{n}} \rangle + t\langle \hat{\mathbf{d}}, \hat{\mathbf{n}} \rangle &= 0 \quad (\text{Bilinearity of Inner Product}) \\
+t\langle \hat{\mathbf{d}}, \hat{\mathbf{n}} \rangle &= -\langle \mathbf{o} - \mathbf{p}_0, \hat{\mathbf{n}} \rangle = \langle \mathbf{p}_0 - \mathbf{o}, \hat{\mathbf{n}} \rangle \\
+\therefore \quad t_{\mathrm{hit}} &= \frac{\langle \mathbf{p}_0 - \mathbf{o}, \hat{\mathbf{n}} \rangle}{\langle \hat{\mathbf{d}}, \hat{\mathbf{n}} \rangle} \qquad (\langle \hat{\mathbf{d}}, \hat{\mathbf{n}} \rangle \ne 0)
+\end{aligned}
 ```
 
-- **분모 `⟨d̂, n̂⟩ = 0`:** 광선이 평면과 평행하여 교점이 존재하지 않음 (`Miss`).
-- **`t_hit < 0`:** 교점이 광선 원점의 뒤쪽에 위치하여 전방 조건(`t ≥ 0`) 위배 (`Miss`).
+- **분모 `⟨d̂, n̂⟩ = 0` (`d̂ ⊥ n̂`):** 광선 방향 `d̂`가 평면의 법선 `n̂`과 직교하므로 평면과 평행하다. 이때 분자 `⟨p_0 - o, n̂⟩`의 값에 따라 교점 0개(평행 분리) 또는 교점 무한개(평면 포함)로 나뉜다.
+- **`t_hit < 0`:** 직선(Affine Line) 상의 교점이 광선 원점의 뒤쪽에 위치하여 전방 조건(`t ≥ 0`) 위배 (`Miss`).
 - **`⟨d̂, n̂⟩ > 0`:** 광선이 평면의 뒷면(Back-face)에서 앞면으로 진입하는 교차.
+
+#### ❓ Q&A — `⟨d̂, n̂⟩ = 0`은 직교성 정의에 의해 광선 방향과 법선이 수직이라는 뜻인데, 이 경우 평면과 평행해서 교점이 없는 것인가, 아니면 광선이 평면에 포함되어 교점이 무한히 발산할 수도 있는 것인가?
+
+**둘 다 가능하다.** `⟨d̂, n̂⟩ = 0`은 광선 방향 `d̂`와 평면 법선 `n̂`이 수직(`d̂ ⊥ n̂`)임을 의미하며, 평면 자체의 방향 부분공간이 `n̂^⊥`이므로 광선은 평면과 평행하다. 이때 실제 교점의 개수는 **분자 `⟨p_0 - o, n̂⟩`가 `0`인지 여부(즉, 광선 원점 `o`가 평면 위에 있는지)**에 따라 두 가지로 갈린다.
+
+1. **Case A — 분모 `⟨d̂, n̂⟩ = 0`, 분자 `⟨p_0 - o, n̂⟩ ≠ 0` (평행 분리, 교점 0개):**
+   광선 원점 `o`가 평면 밖에 있으면서 진행 방향은 평면과 평행하므로, `t_hit = (0이 아닌 수) / 0` 형태가 되어 평면과 영원히 만나지 않는다 (`Miss`).
+2. **Case B — 분모 `⟨d̂, n̂⟩ = 0`, 분자 `⟨p_0 - o, n̂⟩ = 0` (평면 포함, 교점 무한개):**
+   광선 원점 `o` 자체가 이미 평면 위에 있고 진행 방향 `d̂`도 평면 안에 놓이므로, 모든 `t ≥ 0`에 대해 `⟨(o + t d̂) - p_0, n̂⟩ = 0 + t · 0 = 0`이 성립한다. 즉 `0 / 0` 부정형이 되며 **광선 전체가 평면에 포함되어 교점이 무한히 존재**한다. 실제 렌더러 및 물리 충돌 엔진에서는 무한 교점을 단일 교점 `hit.point`로 정의할 수 없으므로 수치적으로 `Miss` 처리한다.
 
 ### 8.4 Phase 2 Slice 1 실제 런타임 관찰 결과 (Actual Runtime Observations — 2026-12-14)
 
