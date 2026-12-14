@@ -2,7 +2,7 @@
 
 > **관련 학습:** MML §2.8 Affine Spaces · §3.2 Inner Products · §3.3 Lengths and Distances · §3.4 Angles and Orthogonality · MVP의 Screen/NDC 좌표 변환(MML 외부 보충).
 >
-> **상태:** Phase 1 — Mesh Picking 구현 및 로컬 Runtime Validation 완료 (2026-12-12, Section 6 기록 완료). **Phase 2 — Surface Normal, 입사각(§3.4), Ray–Plane Intersection 이론 정립 및 Slice 1(Surface Normal 시각화·입사각 측정) 코드 반영 완료 (2026-12-14, 로컬 Runtime Validation 대기 중).**
+> **상태:** Phase 1 — Mesh Picking 구현 및 로컬 Runtime Validation 완료 (2026-12-12, Section 6 기록 완료). **Phase 2 Slice 1 — Surface Normal 시각화 및 입사각(§3.4) 로컬 Runtime Validation 완료 (2026-12-14, Section 8.4 기록 완료).** 후속 슬라이스로 회전·비균등 스케일 메쉬의 법선 변환 검증과 Ray–Plane Intersection 독립 코드 비교가 남아 있다.
 
 ## 1. Learning Objective
 
@@ -16,7 +16,7 @@
 - §3.4의 직교성과 내적을 이용해 Local Surface Normal을 Normal Matrix로 World Space에 정렬하고 입사각을 계산한다.
 - §2.8 Hyperplane과 §3.2 내적으로 Ray–Plane Intersection 파라미터 `t_hit`을 닫힌 형태로 유도한다.
 
-**현재 범위:** Phase 1 완료 + Phase 2 Slice 1(Surface Normal 시각화 및 입사각 검증). Ray–Plane Intersection 독립 코드 비교는 후속 슬라이스다.
+**현재 범위:** Phase 1 완료 + Phase 2 Slice 1(Surface Normal 시각화 및 입사각 검증) 완료. 회전·비균등 스케일 변환 시 법선 분리 관찰 및 Ray–Plane Intersection 독립 코드 비교는 후속 슬라이스다.
 
 ## 2. Mathematical Definition
 
@@ -291,29 +291,31 @@ const incidentAngleDeg = THREE.MathUtils.radToDeg(Math.acos(cosTheta));
 
 ### 8.1 Surface Normal과 좌표계 변환 (Normal Matrix)
 
-삼각형 면을 이루는 두 변 벡터 $\mathbf{e}_1 = \mathbf{v}_1 - \mathbf{v}_0$, $\mathbf{e}_2 = \mathbf{v}_2 - \mathbf{v}_0$에 대해, 표면 법선 벡터(Surface Normal)는 두 접선 벡터와 모두 직교($\langle \mathbf{n}, \mathbf{e}_1 \rangle = 0, \langle \mathbf{n}, \mathbf{e}_2 \rangle = 0$)해야 하므로 외적(Cross Product)으로 형성된다.
+삼각형 면을 이루는 두 변 벡터 `e_1 = v_1 - v_0`, `e_2 = v_2 - v_0`에 대해, 표면 법선 벡터(Surface Normal)는 두 접선 벡터와 모두 직교(`⟨n, e_1⟩ = 0`, `⟨n, e_2⟩ = 0`)해야 하므로 외적(Cross Product)으로 형성된다.
 
 ```math
 \mathbf{n} = \mathbf{e}_1 \times \mathbf{e}_2, \qquad
 \hat{\mathbf{n}} = \frac{\mathbf{n}}{\|\mathbf{n}\|_2}
 ```
 
-Three.js의 `hit.face.normal`은 **메쉬의 Local Space(Object Space)** 기준이므로, World Space 벡터인 `ray.direction`($\hat{\mathbf{d}}$)과 연산하려면 Model 단계(Local → World) 변환을 거쳐야 한다. 이때 메쉬에 비균등 스케일(Non-uniform Scale)이 적용되면 일반 Model 행렬 $M$은 표면과의 수직성을 깨뜨리므로, 직교성($\mathbf{n}^\top \mathbf{e} = 0$)을 보존하는 **Normal Matrix** $(M_{3\times 3}^{-1})^\top$를 적용한다.
+Three.js의 `hit.face.normal`은 **메쉬의 Local Space(Object Space)** 기준이므로, World Space 벡터인 `ray.direction` (`d̂`)과 연산하려면 Model 단계(Local → World) 변환을 거쳐야 한다. 이때 메쉬에 비균등 스케일(Non-uniform Scale)이 적용되면 일반 Model 행렬 `M`은 표면과의 수직성을 깨뜨리므로, 직교성(`n^T e = 0`)을 보존하는 **Normal Matrix** `(M_{3×3}^{-1})^T`를 적용한다.
 
 ```math
 \mathbf{n}_{\mathrm{world}} = \left(M_{3\times 3}^{-1}\right)^\top \mathbf{n}_{\mathrm{local}}, \qquad
 \hat{\mathbf{n}}_{\mathrm{world}} = \frac{\mathbf{n}_{\mathrm{world}}}{\|\mathbf{n}_{\mathrm{world}}\|_2}
 ```
 
-### 8.2 입사각 계산과 $[0, \pi]$ 유일성 (MML §3.4)
+> **순수 평행이동(Pure Translation) 불변성:** 메쉬에 회전(`R = I`)이나 스케일(`S = I`) 없이 위치 이동(`mesh.position.set(...)`)만 적용된 경우, 모델 행렬의 `3×3` 선형 변환 부분은 단위행렬 `I_3`이므로 Normal Matrix도 `(I_3^{-1})^T = I_3`가 된다. 방향 벡터(Direction Vector)는 평행이동의 영향을 받지 않으므로 이때 `localNormal`과 `worldNormal`은 수치적으로 완전히 동일하다.
 
-MML §3.4에서 두 단위 벡터 사이의 각도 $\omega$는 $\arccos$의 일대일 대응(단사성)을 통한 **유일성(Uniqueness)**을 보장하기 위해 $[0, \pi]$ 범위로 제한된다.
+### 8.2 입사각 계산과 `[0, π]` 유일성 (MML §3.4)
+
+MML §3.4에서 두 단위 벡터 사이의 각도 `ω`는 `arccos`의 일대일 대응(단사성)을 통한 **유일성(Uniqueness)**을 보장하기 위해 `[0, π]` 범위로 제한된다.
 
 ```math
 \cos\omega = \langle \hat{\mathbf{d}}, \hat{\mathbf{n}}_{\mathrm{world}} \rangle, \qquad \omega \in [0, \pi]
 ```
 
-기하학적으로 $\hat{\mathbf{d}}$는 표면 내부로 진입하고 $\hat{\mathbf{n}}_{\mathrm{world}}$는 표면 외부로 솟아오르므로, 두 벡터의 꼬리를 교점 $\mathbf{p}_{\mathrm{hit}}$에 맞추면 사잇각 $\omega$는 항상 둔각($[\frac{\pi}{2}, \pi]$)이 된다. 우리가 원하는 예각인 **입사각 $\theta \in [0, \frac{\pi}{2}]$**는 광선 방향을 반전시킨 $-\hat{\mathbf{d}}$(교점에서 카메라를 향하는 방향)와 법선 사이의 각도이므로 보각 관계 $\theta = \pi - \omega$ ($180^\circ - \omega$)가 성립한다.
+기하학적으로 `d̂`는 표면 내부로 진입하고 `n̂_world`는 표면 외부로 솟아오르므로, 두 벡터의 꼬리를 교점 `p_hit`에 맞추면 사잇각 `ω`는 항상 둔각(`[π/2, π]`)이 된다. 우리가 원하는 예각인 **입사각 `θ ∈ [0, π/2]`**는 광선 방향을 반전시킨 `-d̂` (교점에서 카메라를 향하는 방향)와 법선 사이의 각도이므로 보각 관계 `θ = π - ω` (`180° - ω`)가 성립한다.
 
 ```math
 \cos\theta = \langle -\hat{\mathbf{d}}, \hat{\mathbf{n}}_{\mathrm{world}} \rangle = -\langle \hat{\mathbf{d}}, \hat{\mathbf{n}}_{\mathrm{world}} \rangle, \qquad
@@ -322,7 +324,7 @@ MML §3.4에서 두 단위 벡터 사이의 각도 $\omega$는 $\arccos$의 일�
 
 ### 8.3 Ray–Plane Intersection 닫힌 형태 유도 (MML §2.8 & §3.2)
 
-기준점 $\mathbf{p}_0$와 단위 법선 $\hat{\mathbf{n}}$으로 정의된 평면 $\langle \mathbf{x} - \mathbf{p}_0, \hat{\mathbf{n}} \rangle = 0$에 광선 방정식 $\mathbf{r}(t) = \mathbf{o} + t\hat{\mathbf{d}}$ ($t \ge 0$)를 대입하면 교차 파라미터 $t_{\mathrm{hit}}$이 닫힌 형태로 풀린다.
+기준점 `p_0`와 단위 법선 `n̂`으로 정의된 평면 `⟨x - p_0, n̂⟩ = 0`에 광선 방정식 `r(t) = o + t d̂` (`t ≥ 0`)를 대입하면 교차 파라미터 `t_hit`이 닫힌 형태로 풀린다.
 
 ```math
 \langle (\mathbf{o} + t\hat{\mathbf{d}}) - \mathbf{p}_0, \hat{\mathbf{n}} \rangle = 0
@@ -330,15 +332,18 @@ MML §3.4에서 두 단위 벡터 사이의 각도 $\omega$는 $\arccos$의 일�
 t_{\mathrm{hit}} = \frac{\langle \mathbf{p}_0 - \mathbf{o}, \hat{\mathbf{n}} \rangle}{\langle \hat{\mathbf{d}}, \hat{\mathbf{n}} \rangle}
 ```
 
-- **분모 $\langle \hat{\mathbf{d}}, \hat{\mathbf{n}} \rangle = 0$:** 광선이 평면과 평행하여 교점이 존재하지 않음 (`Miss`).
-- **$t_{\mathrm{hit}} < 0$:** 교점이 광선 원점의 뒤쪽에 위치하여 전방 조건($t \ge 0$) 위배 (`Miss`).
-- **$\langle \hat{\mathbf{d}}, \hat{\mathbf{n}} \rangle > 0$:** 광선이 평면의 뒷면(Back-face)에서 앞면으로 진입하는 교차.
+- **분모 `⟨d̂, n̂⟩ = 0`:** 광선이 평면과 평행하여 교점이 존재하지 않음 (`Miss`).
+- **`t_hit < 0`:** 교점이 광선 원점의 뒤쪽에 위치하여 전방 조건(`t ≥ 0`) 위배 (`Miss`).
+- **`⟨d̂, n̂⟩ > 0`:** 광선이 평면의 뒷면(Back-face)에서 앞면으로 진입하는 교차.
 
-### 8.4 Phase 2 Slice 1 검증 계획 (Surface Normal & 입사각 — 미검증)
+### 8.4 Phase 2 Slice 1 실제 런타임 관찰 결과 (Actual Runtime Observations — 2026-12-14)
 
-| 검증 항목 | 예상 결과 (Expected) | 실제 관찰 / 상태 |
+`http://localhost:5173/?exercise=raycaster` 환경에서 Box, Sphere, Cone 세 메쉬를 순차 클릭하고 DevTools Console 및 Viewport의 청록색(Cyan) `ArrowHelper`를 직접 관찰·측정한 결과입니다.
+
+| 검증 항목 | 실제 관찰 및 측정 수치 | 판정 |
 |---|---|---|
-| **Surface Normal 시각화** | Box의 6면(±X, ±Y, ±Z) 클릭 시 각 면에 정확히 수직인 청록색 화살표가 `hit.point`에서 바깥쪽으로 뻗어 나옴 | **미검증 (로컬 실행 확인 필요)** |
-| **Sphere / Cone 법선 방향** | Sphere 클릭 시 구 중심에서 교점을 통과하는 방사형 외향 벡터, Cone 측면 클릭 시 경사면에 수직인 법선 표시 | **미검증 (로컬 실행 확인 필요)** |
-| **월드 법선 노름 (`\|\|n̂_world\|\|_2`)** | 콘솔 출력 `||worldNormal|| ≈ 1.0000` 유지 | **미검증 (로컬 실행 확인 필요)** |
-| **입사각 및 보각 관계** | 앞면 클릭 시 `incidentAngleDeg` $\theta \in [0^\circ, 90^\circ]$, `rawAngleDeg` $\omega \in [90^\circ, 180^\circ]$이며 $\theta + \omega = 180^\circ$ 성립 | **미검증 (로컬 실행 확인 필요)** |
+| **Box 앞면(+Z) 법선 및 입사각** | `localNormal = (0, -0, 1)`, `worldNormal = (0, 0, 1)`, `\|\|worldNormal\|\| = 1`. `Raw angle ω = 127.6223°`, `Incident angle θ = 52.3777°` (`ω + θ = 180.0000°`) | PASS |
+| **Sphere 곡면 법선 및 입사각** | `localNormal = worldNormal = (0.2902, 0.9565, -0.0286)`, `\|\|worldNormal\|\| = 1`. `Raw angle ω = 118.7733°`, `Incident angle θ = 61.2267°` (`ω + θ = 180.0000°`) | PASS |
+| **Cone 경사면 법선 및 입사각** | `localNormal = worldNormal = (-0.8014, 0.4174, 0.4284)`, `\|\|worldNormal\|\| = 1`. `Raw angle ω = 113.1966°`, `Incident angle θ = 66.8034°` (`ω + θ = 180.0000°`) | PASS |
+| **순수 평행이동 좌표계 불변성** | 세 메쉬 모두 회전·스케일 없이 평행이동(`mesh.position.set(...)`)만 적용되어 `M_{3×3} = I_3`이므로 `localNormal`과 `worldNormal`이 동일하게 출력됨 확인 | PASS |
+| **회전·비균등 스케일 법선 변환** | 메쉬에 회전 또는 비균등 스케일을 적용한 뒤 `localNormal ≠ worldNormal` 분리 및 직교성 유지 검증 | 미측정 (후속 슬라이스 예정) |
