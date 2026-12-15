@@ -2,7 +2,7 @@
 
 > **관련 학습:** MML §2.8 Affine Spaces · §3.2 Inner Products · §3.3 Lengths and Distances · §3.4 Angles and Orthogonality · MVP의 Screen/NDC 좌표 변환(MML 외부 보충).
 >
-> **상태:** Phase 1 — Mesh Picking 구현 및 로컬 Runtime Validation 완료 (2026-12-12, Section 6 기록 완료). **Phase 2 Slice 1 — Surface Normal 시각화 및 입사각(§3.4) 로컬 Runtime Validation 완료 (2026-12-14, Section 8.4 기록 완료).** **다음 학습 시작점(2026-12-15): Section 8.3 Ray–Plane Intersection 닫힌 형태 유도 및 분자 `⟨p_0 - o, n̂⟩`의 아핀 부분공간 기하학 복습** 후 회전·비균등 스케일 법선 검증과 독립 코드 비교로 진행한다.
+> **상태:** Phase 1 — Mesh Picking 구현 및 로컬 Runtime Validation 완료 (2026-12-12, Section 6 기록 완료). **Phase 2 Slice 1 — Surface Normal 시각화 및 입사각(§3.4) 로컬 Runtime Validation 완료 (2026-12-14, Section 8.4 기록 완료).** **다음 학습 시작점(2026-12-16): Section 8.3의 분자 정사영·삼수선의 정리 Q&A 복습 후 분모 `⟨d̂, n̂⟩`의 기하학적 의미 학습** 후 회전·비균등 스케일 법선 검증과 독립 코드 비교로 진행한다.
 
 ## 1. Learning Objective
 
@@ -400,12 +400,118 @@ Case B: 분모 ⟨d̂, n̂⟩ = 0, 분자 ⟨p_0 - o, n̂⟩ = 0  (초기 높이
 
 분모 `⟨d̂, n̂⟩ = 0`으로 이미 광선이 평면과 수평임(전진해도 높이가 변하지 않음)이 확정된 상태에서, 분자 `⟨p_0 - o, n̂⟩ ≠ 0`은 **출발점 `o` 자체가 평면에서 수직 거리만큼 떨어져 있음**을 뜻하므로 두 직선·평면은 영원히 만나지 않는 평행 분리 상태가 된다.
 
-> **📌 Revisiting Point (2026-12-15 복습 시작점 — Section 8.3):**
-> - **학습 노트 핵심 명제:** *"법선 벡터 `n̂`은 3차원 공간에서 2차원 부분공간(Subspace) `U`를 표현할 때 사용된다. 부분공간 `U`는 정의상 반드시 영벡터 `0`을 포함하므로, 법선 벡터 `n̂` 역시 영벡터 `0`을 기준으로 직교 조건(`⟨u, n̂⟩ = 0`)을 정의한다."*
-> - **내일 복습할 연결 고리:**
->   1. 영벡터 `0`을 지나는 2차원 부분공간 `U = { u ∈ R^3 | ⟨u, n̂⟩ = 0 }`를 기준점 `p_0`만큼 평행이동한 것이 아핀 평면 `H = p_0 + U`다.
->   2. 따라서 평면 위의 임의의 점 `x`는 `x - p_0 ∈ U`를 만족해야 하고, 이를 `n̂`과의 내적으로 쓴 식이 `⟨x - p_0, n̂⟩ = 0`이다.
->   3. 이 관점에서 분자 `⟨p_0 - o, n̂⟩`이 **"영벡터 `0`을 품은 2차원 부분공간 `U`의 수직 방향(`n̂`)으로 측정한 `o`와 `p_0` 사이의 변위 성분(초기 수직 간격)"**으로 어떻게 그려지는지 다시 도식화하여 체화한다.
+#### ❓ Q&A — 분자 `⟨p_0 - o, n̂⟩`에서 왜 평면에 수직인 성분만 살아남는가? (2026-12-15)
+
+**MML §2.8 Affine Subspace와 §3.6 Orthogonal Complement, §3.8.1 Projection onto One-Dimensional Subspaces의 재사용이다.**
+
+영벡터를 포함하는 2차원 Direction Space와 이를 평행이동한 Affine Plane을 구분한다.
+
+```math
+U=\{\mathbf u\in\mathbb R^3\mid\langle\mathbf u,\hat{\mathbf n}\rangle=0\},
+\qquad H=\mathbf p_0+U
+```
+
+여기서 단위 법선 `n̂`은 방향 벡터이므로 특정 공간상의 점에 고정되지 않는다. 원점이나 평면 위의 점, Ray Origin에 꼬리를 맞춰 표현해도 동일한 방향을 나타낸다.
+
+평면 위의 임의의 점 `x`에 대해서는 `x - p_0 ∈ U`이므로
+
+```math
+\langle\mathbf x-\mathbf p_0,\hat{\mathbf n}\rangle=0
+```
+
+이다. 분자에 들어가는 `v = p_0 - o`는 두 점의 차이인 변위 벡터다. 이를 법선의 1차원 부분공간 `N = span(n̂) = U^⊥`에 정사영한다.
+
+MML §3.8.1의 일반적인 1차원 정사영 공식에서 `b ≠ 0`이고, `b = n̂`는 단위벡터이므로:
+
+```math
+\pi_{\operatorname{span}(\mathbf b)}(\mathbf x)
+=\frac{\langle\mathbf x,\mathbf b\rangle}{\|\mathbf b\|^2}\mathbf b
+\quad\Longrightarrow\quad
+\pi_N(\mathbf v)=\langle\mathbf v,\hat{\mathbf n}\rangle\hat{\mathbf n}
+```
+
+**Ray–Plane Intersection의 분자는 Projection Vector 자체가 아니라 그 벡터의 부호 있는 Scalar Component다.** 법선이 단위벡터이므로 그 절댓값이 실제 수직 거리와 같다.
+
+Gram–Schmidt에서도 동일한 정사영을 사용한다. 다만 Gram–Schmidt에서는 기존 부분공간 위의 정사영을 **빼서 직교하는 Residual Vector를 구한 뒤 정규화**하고, 현재 Ray–Plane Intersection에서는 법선 방향의 스칼라 성분을 **추출**한다.
+
+#### ❓ Q&A — 고등학교 기하와 벡터의 삼수선의 정리와 연결할 수 있는가?
+
+**그렇다. 공간상의 점에서 평면에 수선을 내려 정사영점을 구하고, 그 점을 평면 위 기준점과 연결하는 기하학적 구조를 공유한다.** 다만 삼수선의 정리 자체는 직교 관계에 대한 정리이며, Ray–Plane Intersection에서는 같은 직교 분해 구조를 수직 거리 계산에 사용한다.
+
+카메라 위치(Ray Origin) `o`를 아핀 평면 `H` 위로 정사영한 점을 `q = π_H(o)`라 두자. `p_0`는 이미 알고 있는 평면 위의 Support Point이며, `q`와 일치할 필요가 없다.
+
+```text
+             o (Ray Origin)
+             ●
+             │ ╲
+             │   ╲  p_0 - o  (전체 변위)
+       q - o │     ╲
+             ▼       ↘
+ H :  ────── q ──────► p_0 ───────────
+             └─┘  p_0 - q       ↑ n̂
+          수직의 발   (평면 내 성분)
+
+      (3D 평면 H를 포함하는 단면의 개념도)
+```
+
+**내려찍고 → 연결한다:** 두 변위를 더하면 전체 변위가 된다.
+
+```math
+\mathbf p_0-\mathbf o
+=\underbrace{(\mathbf q-\mathbf o)}_{\text{Normal Component}\in U^\perp}
++\underbrace{(\mathbf p_0-\mathbf q)}_{\text{Tangential Component}\in U}
+```
+
+두 벡터는 직교하며, 이는 MML §3.6의 직교직합 `R³ = U ⊕ U^⊥`에 해당한다. 내적의 가법성을 적용하면
+
+```math
+\begin{aligned}
+\langle\mathbf p_0-\mathbf o,\hat{\mathbf n}\rangle
+&=\langle\mathbf q-\mathbf o,\hat{\mathbf n}\rangle
++\underbrace{\langle\mathbf p_0-\mathbf q,\hat{\mathbf n}\rangle}_{=0}\\
+&=\langle\mathbf q-\mathbf o,\hat{\mathbf n}\rangle.
+\end{aligned}
+```
+
+따라서 평면 위 기준점 `p_0`을 바꿔도 분자는 동일하다. 바뀌는 변위는 Direction Space `U`에 속하며 법선과의 내적이 0이기 때문이다.
+
+**수치 예시 (이론 복습용, Runtime 측정값 아님)**
+
+`H: y = 2`, `U: y = 0`, `n̂ = (0,1,0)`, `o = (1,5,0)`, `p_0 = (4,2,0)`이라면 정사영점은 `q = (1,2,0)`이다.
+
+```math
+\begin{aligned}
+\mathbf p_0-\mathbf o&=(3,-3,0)\\
+\mathbf q-\mathbf o&=(0,-3,0)\\
+\mathbf p_0-\mathbf q&=(3,0,0)\\
+\langle\mathbf p_0-\mathbf o,\hat{\mathbf n}\rangle
+&=0+(-3)+0=-3.
+\end{aligned}
+```
+
+법선 방향은 위쪽이지만 평면으로 향하는 수직 성분은 아래쪽이므로 부호는 음수이며, 실제 수직 거리는 3 World Units다.
+
+**삼수선의 정리와의 정확한 관계:** 평면 `H` 위에서 `p_0`를 지나는 직선 `ℓ`에 대해, `oq ⟂ H`이고 `qp_0 ⟂ ℓ`이면 `op_0 ⟂ ℓ`이다(퇴화하지 않는 경우). 평면 위 직선의 방향 벡터를 `w`라 하면, `w ∈ U`이므로 `⟨q-o,w⟩ = 0`이고 정사영된 선분의 직교 조건 `⟨p_0-q,w⟩ = 0`까지 만족한다. 따라서 `⟨p_0-o,w⟩ = 0`이다.
+
+**Engineering Insight:** 현재 분자 계산에는 실제로 `q`를 먼저 구할 필요가 없다. 단위 법선과의 내적 한 번으로 평면에 수직인 변위의 스칼라 성분을 얻는다. 이는 과거의 삼수선 정리에서 사용한 기하학적 사고와 MML의 직교 분해를 연결하는 사례다. 삼수선의 정리가 Ray–Plane Intersection 공식 그 자체라는 뜻은 아니다.
+
+**Mathematical Dependency (이번 복습 범위)**
+
+```text
+MML §2.8 Affine Subspace: H = p_0 + U
+    ├── §3.2 Inner Product (Bilinearity)
+    ├── §3.4 Orthogonality
+    ├── §3.6 Orthogonal Complement: R³ = U ⊕ U^⊥
+    └── §3.8.1 Projection onto Lines
+            ├── Gram–Schmidt: Projection 제거 → Residual
+            └── Ray–Plane Intersection: Normal Scalar Component 추출
+                    └── 삼수선의 정리와 공유하는 직교 분해 구조
+```
+
+> **📌 Revisiting Point (2026-12-16 복습 시작점 — Section 8.3):**
+> - **오늘의 학습 범위(2026-12-15):** 분자 `⟨p_0 - o, n̂⟩`의 기하학적 의미를 Affine Subspace, 1차원 정사영, Gram–Schmidt의 Residual, Orthogonal Complement 및 삼수선의 정리와 연결했다.
+> - **다음 세션:** 위 두 Q&A를 복습한 뒤 분모 `⟨d̂, n̂⟩`가 왜 Ray의 단위 이동당 법선 방향 변위인지 기하학적으로 확인한다. 분모에 대한 심화 학습 및 독립 코드 비교는 아직 완료 처리하지 않는다.
+> - **후속 실습:** 회전·비균등 스케일 법선 검증 및 Ray–Plane Intersection의 독립 계산과 Three.js Runtime 비교. 기존 Phase 1 및 Phase 2 Slice 1의 검증 기록은 그대로 유지한다.
 
 ### 8.4 Phase 2 Slice 1 실제 런타임 관찰 결과 (Actual Runtime Observations — 2026-12-14)
 
