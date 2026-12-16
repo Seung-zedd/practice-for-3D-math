@@ -2,7 +2,7 @@
 
 > **관련 학습:** MML §2.8 Affine Spaces · §3.2 Inner Products · §3.3 Lengths and Distances · §3.4 Angles and Orthogonality · MVP의 Screen/NDC 좌표 변환(MML 외부 보충).
 >
-> **상태:** Phase 1 — Mesh Picking 구현 및 로컬 Runtime Validation 완료 (2026-12-12, Section 6 기록 완료). **Phase 2 Slice 1 — Surface Normal 시각화 및 입사각(§3.4) 로컬 Runtime Validation 완료 (2026-12-14, Section 8.4 기록 완료).** **다음 학습 시작점(2026-12-16): Section 8.3의 분자 복습 완료 및 분모 `⟨d̂, n̂⟩`의 기하학적 의미 학습** 후 회전·비균등 스케일 법선 검증과 독립 코드 비교로 진행한다.
+> **상태:** Phase 1 — Mesh Picking 구현 및 로컬 Runtime Validation 완료 (2026-12-12, Section 6 기록 완료). **Phase 2 Slice 1 — Surface Normal 시각화 및 입사각(§3.4) 로컬 Runtime Validation 완료 (2026-12-14, Section 8.4 기록 완료).** **다음 학습 시작점(2026-12-16): Section 8.3의 분자·분모 기하학적 의미 학습 완료, 부호 및 0 여부에 따른 Case Analysis** 후 회전·비균등 스케일 법선 검증과 독립 코드 비교로 진행한다.
 
 ## 1. Learning Objective
 
@@ -523,12 +523,78 @@ Standard Dot Product로도 동일하게 확인할 수 있다.
 
 두 방법 모두 동일한 내적을 해석하는 방식이며, Standard Dot Product는 어느 쪽에도 적용할 수 있다.
 
+#### ❓ Q&A — 분모는 왜 단위 이동당 법선 방향 변위이며, 분자와 값의 범위가 다른가? (2026-12-16)
+
+분자에서 사용했던 직교분해와 1차원 정사영을 Ray Direction에도 그대로 적용한다. 평면의 Direction Space를 U, 단위 법선을 n̂이라고 하면:
+
+```math
+\hat{\mathbf d}=\mathbf d_{\parallel}+\mathbf d_{\perp},
+\quad
+\mathbf d_{\parallel}\in U,\quad
+\mathbf d_{\perp}\in U^\perp,
+\quad
+\mathbf d_{\perp}=\langle\hat{\mathbf d},\hat{\mathbf n}\rangle\hat{\mathbf n}.
+```
+
+이전 예시 H: y = 2, n̂ = (0,1,0)에서 d̂ = (0.8,-0.6,0)이라고 가정한다. d̂의 노름은 1이며, 평면과 평행한 성분은 (0.8,0,0), 수직 성분은 (0,-0.6,0)이다. 따라서 Standard Dot Product는 -0.6이다.
+
+Ray r(t) = o + t d̂에서 d̂가 단위벡터이므로 t가 1 증가하면 Ray 위에서 1 World Unit 이동한다. 이 이동의 법선 방향 성분은 -0.6 World Units다. 즉 분모는 **단위 이동 거리당 부호 있는 법선 방향 변위의 비율**이다. 시간당 물리적 속도를 의미하지는 않는다.
+
+**Cauchy–Schwarz Inequality와 두 벡터 사이의 각도 (MML §3.2–3.4)**
+
+```math
+|\langle\mathbf x,\mathbf y\rangle|\leq\|\mathbf x\|\|\mathbf y\|
+```
+
+분모에서는 두 벡터 모두 단위벡터이므로
+
+```math
+-1\leq\langle\hat{\mathbf d},\hat{\mathbf n}\rangle
+=\cos\omega\leq1.
+```
+
+각도 ω를 [0,π]로 정의하는 이유는 arccos로 두 벡터 사이의 각도를 유일하게 결정하기 위해서다. 코사인값이 [-1,1]이라는 조건 자체가 각도를 [0,π]로 제한하는 것은 아니다.
+
+반면 분자의 변위 벡터 v = p_0 - o는 일반적으로 단위벡터가 아니다. v ≠ 0일 때:
+
+```math
+\mathbf v=\|\mathbf v\|\hat{\mathbf v},
+\qquad
+\langle\mathbf v,\hat{\mathbf n}\rangle
+=\|\mathbf v\|\cos\alpha.
+```
+
+여기서 Norm은 Magnitude이며, 단위 방향벡터를 원래 벡터로 복원하는 Scaling Factor로 사용된다. 내적의 동차성에 의해 Norm을 내적 밖으로 추출할 수 있다. 고정된 v에 대해서는 내적의 절댓값이 ||v|| 이하이지만, 카메라와 평면의 상대 위치가 자유롭게 변한다면 ||v||에는 고정된 상한이 없다. 따라서 분자가 취할 수 있는 전체 범위는 실수 전체다. v = 0이면 분자는 0이며, 이 경우 각도 α나 단위벡터 v̂를 정의할 필요가 없다.
+
+**Norm의 비음수성과 Inner Product의 Positive Definiteness**
+
+내적 Ω가 유도하는 Norm은 다음과 같다.
+
+```math
+\|\mathbf x\|_\Omega=\sqrt{\Omega(\mathbf x,\mathbf x)},
+\qquad
+\Omega(\mathbf x,\mathbf x)>0\quad(\mathbf x\ne\mathbf 0).
+```
+
+영벡터에서는 내적이 0이므로, Norm은 항상 [0,∞)에 속하고 영벡터일 때만 0이다. 일반적인 Scalar는 음수도 가능하지만 Norm 자체는 음수가 될 수 없다. 모든 노름이 반드시 내적으로부터 유도되는 것은 아니며, 이 설명은 Inner Product-induced Norm에 대한 것이다.
+
+| 구분 | 분자 | 분모 |
+|---|---|---|
+| 첫 번째 벡터 | 변위 v = p_0 - o | 단위 방향 d̂ |
+| 두 번째 벡터 | 단위 법선 n̂ | 단위 법선 n̂ |
+| 각도 표현 | Magnitude × cos α (v ≠ 0) | cos ω |
+| 가능한 전체 범위 | R (상대 위치가 자유로운 경우) | [-1,1] |
+| 기하학적 의미 | 평면까지의 부호 있는 수직 간격 | 단위 이동당 부호 있는 수직 변위 |
+
+**Engineering Insight:** 분자의 거리 정보는 보존하고, 분모에서는 방향의 정렬 정도를 이용한다. 두 값 모두 동일한 내적과 직교분해 원리를 재사용하며, 그 차이는 변위벡터의 Magnitude가 보존되는지에 있다.
+
 **Mathematical Dependency (이번 복습 범위)**
 
 ```text
 MML §2.8 Affine Subspace: H = p_0 + U
-    ├── §3.2 Inner Product (Bilinearity)
-    ├── §3.4 Orthogonality
+    ├── §3.2 Inner Product (Bilinearity, Positive Definiteness, Cauchy–Schwarz)
+    ├── §3.3 Norm / Magnitude / Unit Vector
+    ├── §3.4 Angle and Orthogonality
     ├── §3.6 Orthogonal Complement: R³ = U ⊕ U^⊥
     └── §3.8.1 Projection onto Lines
             ├── Gram–Schmidt: Projection 제거 → Residual
@@ -539,7 +605,8 @@ MML §2.8 Affine Subspace: H = p_0 + U
 > **📌 Revisiting Point (2026-12-16 복습 시작점 — Section 8.3):**
 > - **오늘의 학습 범위(2026-12-15):** 분자 `⟨p_0 - o, n̂⟩`의 기하학적 의미를 Affine Subspace, 1차원 정사영, Gram–Schmidt의 Residual, Orthogonal Complement 및 삼수선의 정리와 연결했다.
 > - **복습 결과(2026-12-16):** 직교분해와 반대벡터에 대한 내적의 동차성으로 분자의 수직 성분 및 부호를 이해했다.
-> - **현재 학습 시작점:** 분모 `⟨d̂, n̂⟩`가 왜 Ray의 단위 이동당 법선 방향 변위인지 기하학적으로 확인한다. 분모에 대한 심화 학습 및 독립 코드 비교는 아직 완료 처리하지 않는다.
+> - **추가 학습 결과(2026-12-16):** 분모의 단위 이동당 수직 변위, Cauchy–Schwarz에 따른 값의 범위, Magnitude와 내적의 동차성, Positive Definiteness에 따른 Norm의 비음수성을 이해했다.
+> - **현재 학습 시작점:** 분자·분모 각각의 부호 및 0 여부에 따른 Ray–Plane Intersection의 Case Analysis. 독립 코드 비교와 Runtime Validation은 아직 진행하지 않았다.
 > - **후속 실습:** 회전·비균등 스케일 법선 검증 및 Ray–Plane Intersection의 독립 계산과 Three.js Runtime 비교. 기존 Phase 1 및 Phase 2 Slice 1의 검증 기록은 그대로 유지한다.
 
 ### 8.4 Phase 2 Slice 1 실제 런타임 관찰 결과 (Actual Runtime Observations — 2026-12-14)
