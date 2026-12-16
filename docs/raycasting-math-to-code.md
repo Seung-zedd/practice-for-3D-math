@@ -424,7 +424,7 @@ U=\{\mathbf u\in\mathbb R^3\mid\langle\mathbf u,\hat{\mathbf n}\rangle=0\},
 MML §3.8.1의 일반적인 1차원 정사영 공식에서 `b ≠ 0`이고, `b = n̂`는 단위벡터이므로:
 
 ```math
-\pi_{\operatorname{span}(\mathbf b)}(\mathbf x)
+\pi_{\mathrm{span}(\mathbf b)}(\mathbf x)
 =\frac{\langle\mathbf x,\mathbf b\rangle}{\|\mathbf b\|^2}\mathbf b
 \quad\Longrightarrow\quad
 \pi_N(\mathbf v)=\langle\mathbf v,\hat{\mathbf n}\rangle\hat{\mathbf n}
